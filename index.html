@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MealCraft | Recipe & Meal Plan Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f5f2;
+        }
+
+        .hero-gradient {
+            background: linear-gradient(135deg, #c2410c 0%, #7c2d12 100%);
+            background-image: url('https://www.transparenttextures.com/patterns/carbon-fibre.png'), linear-gradient(135deg, #c2410c 0%, #7c2d12 100%);
+        }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status-planned { background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+        .status-inprogress { background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+        .status-completed { background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+        .status-cancelled { background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+        .input-error {
+            border-color: #ef4444 !important;
+            background-color: #fef2f2;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+        .modal-overlay {
+            backdrop-filter: blur(4px);
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Navigation -->
+    <nav class="bg-white shadow-sm border-b sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-2">
+                    <div class="bg-orange-600 p-2 rounded-lg">
+                        <i class="fas fa-utensils text-white text-xl"></i>
+                    </div>
+                    <span class="text-2xl font-bold text-gray-900 tracking-tight">MealCraft</span>
+                </div>
+                <div class="flex items-center gap-6">
+                    <span class="hidden md:block text-sm font-medium text-gray-500">Recipe & Meal Plan Manager</span>
+                    <button onclick="openRecipeModal()" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-semibold transition flex items-center gap-2 shadow-sm">
+                        <i class="fas fa-plus"></i> Add Recipe
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Header -->
+    <header class="hero-gradient text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-8">
+            <div class="text-center md:text-left">
+                <h1 class="text-4xl font-extrabold mb-2">Your Personal <span class="text-orange-300">Recipe & Meal Planner</span></h1>
+                <p class="text-orange-100 text-lg opacity-90">Plan meals, track recipes by cuisine & type, log ingredients — with duplicate schedule prevention.</p>
+            </div>
+            
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4 bg-black/20 p-6 rounded-2xl backdrop-blur-md border border-white/10">
+                <div class="text-center border-r border-white/10 px-4">
+                    <div id="stat-planned" class="text-2xl font-bold">0</div>
+                    <div class="text-[10px] uppercase tracking-wider font-bold opacity-70">Planned</div>
+                </div>
+                <div class="text-center border-r border-white/10 px-4">
+                    <div id="stat-inprogress" class="text-2xl font-bold">0</div>
+                    <div class="text-[10px] uppercase tracking-wider font-bold opacity-70">In Progress</div>
+                </div>
+                <div class="text-center border-r border-white/10 px-4">
+                    <div id="stat-completed" class="text-2xl font-bold">0</div>
+                    <div class="text-[10px] uppercase tracking-wider font-bold opacity-70">Completed</div>
+                </div>
+                <div class="text-center border-r border-white/10 px-4">
+                    <div id="stat-cancelled" class="text-2xl font-bold">0</div>
+                    <div class="text-[10px] uppercase tracking-wider font-bold opacity-70">Cancelled</div>
+                </div>
+                <div class="text-center px-4">
+                    <div id="stat-total" class="text-2xl font-bold">0</div>
+                    <div class="text-[10px] uppercase tracking-wider font-bold opacity-70">Total Recipes</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 pb-12">
+        <div class="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+            
+            <!-- Table Controls -->
+            <div class="p-6 border-b flex flex-col md:flex-row justify-between items-center gap-4 bg-gray-50/50">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white p-2 rounded-lg shadow-sm border">
+                        <i class="fas fa-clipboard-list text-orange-600"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-gray-800">All Recipes</h2>
+                        <p class="text-xs text-gray-500" id="recipe-count-label">0 of 0 recipes</p>
+                    </div>
+                </div>
+                
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="relative">
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-blue-400"></i>
+                        <input type="text" id="search-input" placeholder="Search recipes..." 
+                            class="pl-10 pr-4 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none w-64 transition-all">
+                    </div>
+                    
+                    <div class="flex items-center gap-2">
+                        <select id="sort-field" class="border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none bg-white">
+                            <option value="">Sort by...</option>
+                            <option value="name">Recipe Name</option>
+                            <option value="cuisine">Cuisine Type</option>
+                            <option value="mealType">Meal Type</option>
+                            <option value="date">Scheduled Date</option>
+                            <option value="status">Status</option>
+                        </select>
+                        <button id="sort-direction-btn" class="p-2 border rounded-xl hover:bg-gray-100 transition shadow-sm bg-white" title="Toggle Sort Direction">
+                            <i id="sort-icon" class="fas fa-sort-amount-down"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table Wrapper -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-orange-50/30 text-[11px] font-bold uppercase tracking-wider text-orange-800 border-b">
+                            <th class="px-6 py-4">Recipe ID</th>
+                            <th class="px-6 py-4">Recipe Name</th>
+                            <th class="px-6 py-4">Cuisine</th>
+                            <th class="px-6 py-4">Meal Type</th>
+                            <th class="px-6 py-4">Ingredients</th>
+                            <th class="px-6 py-4">Prep (min)</th>
+                            <th class="px-6 py-4">Cook (min)</th>
+                            <th class="px-6 py-4">Servings</th>
+                            <th class="px-6 py-4">Scheduled Date</th>
+                            <th class="px-6 py-4">Status</th>
+                            <th class="px-6 py-4 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recipe-table-body" class="divide-y divide-gray-100 text-sm">
+                        <!-- Dynamic rows here -->
+                    </tbody>
+                </table>
+                
+                <!-- Empty State -->
+                <div id="empty-state" class="hidden py-20 text-center">
+                    <i class="fas fa-utensils text-gray-200 text-6xl mb-4"></i>
+                    <p class="text-gray-400">No recipes found. Start by adding your first meal plan!</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL: ADD/EDIT RECIPE -->
+    <div id="recipe-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="modal-overlay absolute inset-0"></div>
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl relative z-10 overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="p-6 border-b flex justify-between items-center">
+                <h3 id="modal-title" class="text-xl font-bold text-gray-800">Add Recipe</h3>
+                <button onclick="closeRecipeModal()" class="text-gray-400 hover:text-gray-600 transition">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="recipe-form" class="p-6 max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="edit-id">
+                
+                <div class="space-y-6">
+                    <!-- Name -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Recipe Name <span class="text-red-500">*</span></label>
+                        <input type="text" id="recipe-name" placeholder="e.g. Butter Chicken, Pasta Carbonara" 
+                            class="w-full border-2 border-gray-100 rounded-xl px-4 py-3 focus:border-orange-500 focus:outline-none transition-colors">
+                        <p class="error-msg text-[11px] text-red-500 mt-1 hidden"></p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Cuisine -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Cuisine Type <span class="text-red-500">*</span></label>
+                            <select id="cuisine-type" class="w-full border-2 border-gray-100 rounded-xl px-4 py-3 focus:border-orange-500 focus:outline-none transition-colors appearance-none bg-white">
+                                <option value="">— Select Cuisine —</option>
+                                <option value="Indian">🇮🇳 Indian</option>
+                                <option value="Italian">🇮🇹 Italian</option>
+                                <option value="Chinese">🇨🇳 Chinese</option>
+                                <option value="Mexican">🇲🇽 Mexican</option>
+                                <option value="Mediterranean">🌍 Mediterranean</option>
+                                <option value="American">🇺🇸 American</option>
+                                <option value="Thai">🇹🇭 Thai</option>
+                                <option value="Japanese">🇯🇵 Japanese</option>
+                                <option value="Other">🥘 Other</option>
+                            </select>
+                            <p class="error-msg text-[11px] text-red-500 mt-1 hidden"></p>
+                        </div>
+                        <!-- Meal Type -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Meal Type <span class="text-red-500">*</span></label>
+                            <select id="meal-type" class="w-full border-2 border-gray-100 rounded-xl px-4 py-3 focus:border-orange-500 focus:outline-none transition-colors appearance-none bg-white">
+                                <option value="">— Select Meal Type —</option>
+                                <option value="Breakfast">🍳 Breakfast</option>
+                                <option value="Lunch">🥗 Lunch</option>
+                                <option value="Dinner">🍽️ Dinner</option>
+                                <option value="Snack">🍪 Snack</option>
+                                <option value="Dessert">🍰 Dessert</option>
+                            </select>
+                            <p class="error-msg text-[11px] text-red-500 mt-1 hidden"></p>
+                        </div>
+                    </div>
+
+                    <!-- Ingredients -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Ingredients <span class="text-red-500">*</span></label>
+                        <div id="ingredients-container" class="space-y-2 mb-2">
+                            <!-- Dynamic ingredient rows -->
+                        </div>
+                        <button type="button" onclick="addIngredientRow()" class="w-full py-2 border-2 border-dashed border-orange-200 rounded-xl text-orange-600 font-medium hover:bg-orange-50 transition text-sm">
+                            <i class="fas fa-plus mr-1"></i> Add Ingredient
+                        </button>
+                        <p id="ingredient-error" class="error-msg text-[11px] text-red-500 mt-1 hidden"></p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Prep Time -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Prep Time (minutes) <span class="text-red-500">*</span></label>
+                            <input type="number" id="prep-time" placeholder="e.g. 15" min="0"
+                                class="w-full border-2 border-gray-100 rounded-xl px-4 py-3 focus:border-orange-500 focus:outline-none transition-colors">
+                            <p class="error-msg text-[11px] text-red-500 mt-1 hidden"></p>
+                        </div>
+                        <!-- Cook Time -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Cook Time (minutes) <span class="text-red-500">*</span></label>
+                            <input type="number" id="cook-time" placeholder="e.g. 30" min="0"
+                                class="w-full border-2 border-gray-100 rounded-xl px-4 py-3 focus:border-orange-500 focus:outline-none transition-colors">
+                            <p class="error-msg text-[11px] text-red-500 mt-1 hidden"></p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Serving Size -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Serving Size <span class="text-red-500">*</span></label>
+                            <input type="number" id="serving-size" placeholder="e.g. 4" min="1"
+                                class="w-full border-2 border-gray-100 rounded-xl px-4 py-3 focus:border-orange-500 focus:outline-none transition-colors">
+                            <p class="error-msg text-[11px] text-red-500 mt-1 hidden"></p>
+                        </div>
+                        <!-- Scheduled Date -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Scheduled Date <span class="text-red-500">*</span></label>
+                            <input type="date" id="scheduled-date" 
+                                class="w-full border-2 border-gray-100 rounded-xl px-4 py-3 focus:border-orange-500 focus:outline-none transition-colors">
+                            <p class="error-msg text-[11px] text-red-500 mt-1 hidden"></p>
+                        </div>
+                    </div>
+
+                    <!-- Status -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Status <span class="text-red-500">*</span></label>
+                        <select id="status" class="w-full border-2 border-gray-100 rounded-xl px-4 py-3 focus:border-orange-500 focus:outline-none transition-colors appearance-none bg-white">
+                            <option value="Planned">Planned</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                        <p class="error-msg text-[11px] text-red-500 mt-1 hidden"></p>
+                    </div>
+                </div>
+
+                <!-- Global Duplication Error -->
+                <div id="global-error" class="mt-6 p-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl hidden flex items-start gap-3">
+                    <i class="fas fa-exclamation-circle mt-0.5"></i>
+                    <span>Duplicate schedule found. This recipe is already planned for this meal type and date.</span>
+                </div>
+
+                <div class="mt-10 flex gap-4 justify-end">
+                    <button type="button" onclick="closeRecipeModal()" class="px-6 py-2.5 border rounded-xl font-semibold text-gray-600 hover:bg-gray-50 transition">Cancel</button>
+                    <button type="submit" id="save-btn" class="px-6 py-2.5 bg-orange-600 text-white rounded-xl font-semibold hover:bg-orange-700 transition shadow-lg shadow-orange-200">Save Recipe</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: DELETE CONFIRMATION -->
+    <div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="modal-overlay absolute inset-0"></div>
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md relative z-10 overflow-hidden">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="bg-red-100 p-2 rounded-lg">
+                        <i class="fas fa-trash-alt text-red-600"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800">Delete Recipe</h3>
+                </div>
+                <p class="text-gray-600 mb-6">Are you sure you want to delete this recipe? This action cannot be undone.</p>
+                
+                <div id="delete-details" class="bg-rose-50/50 p-4 rounded-xl border border-rose-100 mb-6 text-sm">
+                    <!-- Dynamic details -->
+                </div>
+
+                <div class="flex gap-3">
+                    <button onclick="closeDeleteModal()" class="flex-1 px-4 py-2.5 border rounded-xl font-bold text-gray-600 hover:bg-gray-50 transition">Cancel</button>
+                    <button id="confirm-delete-btn" class="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition flex items-center justify-center gap-2">
+                        <i class="fas fa-trash-alt"></i> Yes, Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: WARNING (CANNOT DELETE) -->
+    <div id="warning-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="modal-overlay absolute inset-0"></div>
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md relative z-10 overflow-hidden">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="bg-orange-100 p-2 rounded-lg">
+                        <i class="fas fa-exclamation-triangle text-orange-600"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800">Cannot Delete Recipe</h3>
+                </div>
+                <p id="warning-message" class="text-gray-600 mb-6"></p>
+                
+                <div class="bg-amber-50 p-4 rounded-xl border border-amber-100 mb-6 flex items-start gap-3">
+                    <i class="fas fa-lock text-amber-500 mt-1"></i>
+                    <p class="text-sm text-amber-700">Recipes that are currently "In Progress" cannot be deleted. Change the status first if needed.</p>
+                </div>
+
+                <button onclick="closeWarningModal()" class="w-full px-4 py-2.5 bg-orange-600 text-white rounded-xl font-bold hover:bg-orange-700 transition">Got it</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        let recipes = JSON.parse(localStorage.getItem('mealcraft_recipes')) || [];
+        let currentSort = { field: '', direction: 'asc' }; // 'asc' or 'desc'
+        let recipeToDelete = null;
+
+        // --- Selectors ---
+        const tableBody = document.getElementById('recipe-table-body');
+        const emptyState = document.getElementById('empty-state');
+        const recipeForm = document.getElementById('recipe-form');
+        const ingredientsContainer = document.getElementById('ingredients-container');
+        const searchInput = document.getElementById('search-input');
+        const sortField = document.getElementById('sort-field');
+        const sortBtn = document.getElementById('sort-direction-btn');
+        const sortIcon = document.getElementById('sort-icon');
+
+        // --- Initialization ---
+        window.onload = () => {
+            renderTable();
+            updateStats();
+        };
+
+        // --- Business Logic & Functions ---
+
+        function generateID() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            let randomPart = '';
+            for (let i = 0; i < 8; i++) randomPart += chars.charAt(Math.floor(Math.random() * chars.length));
+            return `RCP-${randomPart}`;
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            const options = { day: '2-digit', month: 'short', year: 'numeric' };
+            return date.toLocaleDateString('en-GB', options);
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('mealcraft_recipes', JSON.stringify(recipes));
+            updateStats();
+        }
+
+        function updateStats() {
+            const stats = {
+                planned: recipes.filter(r => r.status === 'Planned').length,
+                inprogress: recipes.filter(r => r.status === 'In Progress').length,
+                completed: recipes.filter(r => r.status === 'Completed').length,
+                cancelled: recipes.filter(r => r.status === 'Cancelled').length,
+                total: recipes.length
+            };
+
+            document.getElementById('stat-planned').innerText = stats.planned;
+            document.getElementById('stat-inprogress').innerText = stats.inprogress;
+            document.getElementById('stat-completed').innerText = stats.completed;
+            document.getElementById('stat-cancelled').innerText = stats.cancelled;
+            document.getElementById('stat-total').innerText = stats.total;
+        }
+
+        // --- Table Rendering ---
+
+        function renderTable() {
+            let filtered = [...recipes];
+
+            // Search Filter
+            const query = searchInput.value.toLowerCase();
+            if (query) {
+                filtered = filtered.filter(r => 
+                    r.id.toLowerCase().includes(query) ||
+                    r.name.toLowerCase().includes(query) ||
+                    r.cuisine.toLowerCase().includes(query) ||
+                    r.mealType.toLowerCase().includes(query) ||
+                    r.status.toLowerCase().includes(query) ||
+                    r.ingredients.some(ing => ing.toLowerCase().includes(query))
+                );
+            }
+
+            // Sorting
+            if (currentSort.field) {
+                filtered.sort((a, b) => {
+                    let valA = a[currentSort.field];
+                    let valB = b[currentSort.field];
+
+                    // Handle strings/dates
+                    if (typeof valA === 'string') {
+                        valA = valA.toLowerCase();
+                        valB = valB.toLowerCase();
+                    }
+
+                    if (valA < valB) return currentSort.direction === 'asc' ? -1 : 1;
+                    if (valA > valB) return currentSort.direction === 'asc' ? 1 : -1;
+                    return 0;
+                });
+            }
+
+            tableBody.innerHTML = '';
+            
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                document.getElementById('recipe-count-label').innerText = `0 of ${recipes.length} recipes`;
+            } else {
+                emptyState.classList.add('hidden');
+                document.getElementById('recipe-count-label').innerText = `${filtered.length} of ${recipes.length} recipes`;
+
+                filtered.forEach(recipe => {
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-gray-50 transition group';
+                    
+                    const statusClass = `status-${recipe.status.toLowerCase().replace(/\s/g, '')}`;
+                    
+                    row.innerHTML = `
+                        <td class="px-6 py-4 font-mono text-[10px] text-gray-400">
+                            <span class="bg-orange-50 text-orange-700 px-2 py-1 rounded border border-orange-100">${recipe.id}</span>
+                        </td>
+                        <td class="px-6 py-4 font-bold text-gray-800">${recipe.name}</td>
+                        <td class="px-6 py-4">
+                            <span class="text-[10px] font-bold px-2 py-1 bg-blue-50 text-blue-600 rounded-lg border border-blue-100 uppercase">${recipe.cuisine}</span>
+                        </td>
+                        <td class="px-6 py-4 text-xs font-medium text-gray-600">
+                             <span class="text-[10px] font-bold px-2 py-1 bg-emerald-50 text-emerald-600 rounded-lg border border-emerald-100 uppercase">${recipe.mealType}</span>
+                        </td>
+                        <td class="px-6 py-4 text-[11px] text-gray-500 max-w-[200px]">
+                            <ul class="list-disc list-inside">
+                                ${recipe.ingredients.slice(0, 2).map(ing => `<li>${ing}</li>`).join('')}
+                                ${recipe.ingredients.length > 2 ? `<li class="text-gray-300 italic">+ ${recipe.ingredients.length - 2} more...</li>` : ''}
+                            </ul>
+                        </td>
+                        <td class="px-6 py-4 font-bold text-orange-800">${recipe.prepTime}</td>
+                        <td class="px-6 py-4 font-bold text-orange-800">${recipe.cookTime}</td>
+                        <td class="px-6 py-4 font-bold text-orange-800">${recipe.servingSize}</td>
+                        <td class="px-6 py-4 text-xs font-medium text-gray-600">${formatDate(recipe.date)}</td>
+                        <td class="px-6 py-4">
+                            <span class="status-badge ${statusClass}">• ${recipe.status}</span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="flex gap-2 justify-center">
+                                <button onclick="editRecipe('${recipe.id}')" class="p-2 text-orange-600 hover:bg-orange-100 rounded-lg transition-all" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button onclick="handleDeleteClick('${recipe.id}')" class="p-2 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition-all" title="Delete">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            }
+        }
+
+        // --- Ingredient Logic ---
+
+        function addIngredientRow(value = '') {
+            const div = document.createElement('div');
+            div.className = 'flex items-center gap-2 group animate-in slide-in-from-left-2 duration-200';
+            div.innerHTML = `
+                <input type="text" placeholder="e.g. Chicken 500g" value="${value}"
+                    class="ingredient-input flex-1 border-2 border-gray-100 rounded-xl px-4 py-2 text-sm focus:border-orange-400 focus:outline-none transition-colors">
+                <button type="button" onclick="removeIngredientRow(this)" class="p-2 text-red-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition opacity-0 group-hover:opacity-100">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+            ingredientsContainer.appendChild(div);
+            
+            // Re-validate ingredients on change/blur
+            const input = div.querySelector('input');
+            input.addEventListener('blur', () => validateField(input, () => input.value.trim().length > 0, "Ingredient cannot be empty"));
+        }
+
+        function removeIngredientRow(btn) {
+            const rows = ingredientsContainer.querySelectorAll('.flex');
+            if (rows.length > 1) {
+                btn.closest('.flex').remove();
+            } else {
+                // Clear instead of remove if it's the last one
+                btn.closest('.flex').querySelector('input').value = '';
+            }
+        }
+
+        // --- Modal Control ---
+
+        function openRecipeModal(editId = null) {
+            recipeForm.reset();
+            ingredientsContainer.innerHTML = '';
+            document.querySelectorAll('.error-msg').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('input, select').forEach(el => el.classList.remove('input-error'));
+            document.getElementById('global-error').classList.add('hidden');
+
+            if (editId) {
+                const r = recipes.find(x => x.id === editId);
+                document.getElementById('modal-title').innerText = 'Edit Recipe';
+                document.getElementById('edit-id').value = r.id;
+                document.getElementById('recipe-name').value = r.name;
+                document.getElementById('cuisine-type').value = r.cuisine;
+                document.getElementById('meal-type').value = r.mealType;
+                document.getElementById('prep-time').value = r.prepTime;
+                document.getElementById('cook-time').value = r.cookTime;
+                document.getElementById('serving-size').value = r.servingSize;
+                document.getElementById('scheduled-date').value = r.date;
+                document.getElementById('status').value = r.status;
+                document.getElementById('save-btn').innerText = 'Update Recipe';
+
+                r.ingredients.forEach(ing => addIngredientRow(ing));
+            } else {
+                document.getElementById('modal-title').innerText = 'Add Recipe';
+                document.getElementById('edit-id').value = '';
+                document.getElementById('save-btn').innerText = 'Save Recipe';
+                addIngredientRow(); // Add one empty row
+            }
+
+            document.getElementById('recipe-modal').classList.remove('hidden');
+        }
+
+        function closeRecipeModal() {
+            document.getElementById('recipe-modal').classList.add('hidden');
+        }
+
+        // --- Validation Logic ---
+
+        function validateField(input, validationFn, errorMsg) {
+            const errorLabel = input.nextElementSibling;
+            const isValid = validationFn();
+            
+            if (!isValid) {
+                input.classList.add('input-error');
+                if (errorLabel && errorLabel.classList.contains('error-msg')) {
+                    errorLabel.innerText = errorMsg;
+                    errorLabel.classList.remove('hidden');
+                }
+                return false;
+            } else {
+                input.classList.remove('input-error');
+                if (errorLabel && errorLabel.classList.contains('error-msg')) {
+                    errorLabel.classList.add('hidden');
+                }
+                return true;
+            }
+        }
+
+        // Attach blur listeners for real-time validation
+        document.getElementById('recipe-name').addEventListener('blur', function() {
+            validateField(this, () => this.value.trim().length >= 2, "Recipe name must be at least 2 characters");
+        });
+        document.getElementById('cuisine-type').addEventListener('change', function() {
+            validateField(this, () => this.value !== "", "Please select a cuisine");
+        });
+        document.getElementById('meal-type').addEventListener('change', function() {
+            validateField(this, () => this.value !== "", "Please select a meal type");
+        });
+        document.getElementById('prep-time').addEventListener('blur', function() {
+            validateField(this, () => this.value !== "" && parseInt(this.value) >= 0, "Enter valid prep time (0+)");
+        });
+        document.getElementById('cook-time').addEventListener('blur', function() {
+            validateField(this, () => this.value !== "" && parseInt(this.value) >= 0, "Enter valid cook time (0+)");
+        });
+        document.getElementById('serving-size').addEventListener('blur', function() {
+            validateField(this, () => this.value !== "" && parseInt(this.value) >= 1, "Serving size must be at least 1");
+        });
+        document.getElementById('scheduled-date').addEventListener('change', function() {
+            validateField(this, () => this.value !== "", "Please select a scheduled date");
+        });
+
+        // --- Form Submission ---
+
+        recipeForm.onsubmit = (e) => {
+            e.preventDefault();
+            document.getElementById('global-error').classList.add('hidden');
+
+            const editId = document.getElementById('edit-id').value;
+            const name = document.getElementById('recipe-name').value.trim();
+            const cuisine = document.getElementById('cuisine-type').value;
+            const mealType = document.getElementById('meal-type').value;
+            const prepTime = document.getElementById('prep-time').value;
+            const cookTime = document.getElementById('cook-time').value;
+            const servingSize = document.getElementById('serving-size').value;
+            const date = document.getElementById('scheduled-date').value;
+            const status = document.getElementById('status').value;
+
+            // Gather ingredients
+            const ingredientInputs = Array.from(document.querySelectorAll('.ingredient-input'));
+            const ingredients = ingredientInputs.map(i => i.value.trim()).filter(v => v !== '');
+
+            // Validate all
+            let isFormValid = true;
+            isFormValid &= validateField(document.getElementById('recipe-name'), () => name.length >= 2, "Recipe name must be at least 2 characters");
+            isFormValid &= validateField(document.getElementById('cuisine-type'), () => cuisine !== "", "Please select a cuisine");
+            isFormValid &= validateField(document.getElementById('meal-type'), () => mealType !== "", "Please select a meal type");
+            isFormValid &= validateField(document.getElementById('prep-time'), () => prepTime !== "" && parseInt(prepTime) >= 0, "Enter valid prep time (0+)");
+            isFormValid &= validateField(document.getElementById('cook-time'), () => cookTime !== "" && parseInt(cookTime) >= 0, "Enter valid cook time (0+)");
+            isFormValid &= validateField(document.getElementById('serving-size'), () => servingSize !== "" && parseInt(servingSize) >= 1, "Serving size must be at least 1");
+            isFormValid &= validateField(document.getElementById('scheduled-date'), () => date !== "", "Please select a scheduled date");
+
+            const ingError = document.getElementById('ingredient-error');
+            if (ingredients.length === 0) {
+                ingError.innerText = "At least one ingredient is required";
+                ingError.classList.remove('hidden');
+                isFormValid = false;
+            } else {
+                ingError.classList.add('hidden');
+            }
+
+            if (!isFormValid) return;
+
+            // --- Duplicate Prevention Rule ---
+            const isDuplicate = recipes.some(r => 
+                r.id !== editId &&
+                r.name.toLowerCase() === name.toLowerCase() &&
+                r.mealType === mealType &&
+                r.date === date &&
+                r.status !== 'Cancelled'
+            );
+
+            if (isDuplicate) {
+                document.getElementById('global-error').classList.remove('hidden');
+                return;
+            }
+
+            // Save or Update
+            const recipeData = {
+                id: editId || generateID(),
+                name, cuisine, mealType, ingredients, 
+                prepTime: parseInt(prepTime), 
+                cookTime: parseInt(cookTime), 
+                servingSize: parseInt(servingSize), 
+                date, status
+            };
+
+            if (editId) {
+                const idx = recipes.findIndex(x => x.id === editId);
+                recipes[idx] = recipeData;
+            } else {
+                recipes.push(recipeData);
+            }
+
+            saveToStorage();
+            renderTable();
+            closeRecipeModal();
+        };
+
+        // --- Edit / Delete Action Handlers ---
+
+        window.editRecipe = (id) => {
+            openRecipeModal(id);
+        };
+
+        window.handleDeleteClick = (id) => {
+            const r = recipes.find(x => x.id === id);
+            if (!r) return;
+
+            if (r.status === 'In Progress') {
+                document.getElementById('warning-message').innerHTML = `The recipe <strong>"${r.name}"</strong> (${r.mealType}) is currently In Progress and cannot be deleted.`;
+                document.getElementById('warning-modal').classList.remove('hidden');
+            } else {
+                recipeToDelete = r;
+                document.getElementById('delete-details').innerHTML = `
+                    <div><strong>Recipe:</strong> ${r.name}</div>
+                    <div><strong>ID:</strong> ${r.id}</div>
+                    <div><strong>Cuisine:</strong> ${r.cuisine} | <strong>Meal:</strong> ${r.mealType}</div>
+                    <div><strong>Scheduled:</strong> ${formatDate(r.date)}</div>
+                    <div><strong>Status:</strong> ${r.status}</div>
+                `;
+                document.getElementById('delete-modal').classList.remove('hidden');
+            }
+        };
+
+        function closeDeleteModal() {
+            document.getElementById('delete-modal').classList.add('hidden');
+            recipeToDelete = null;
+        }
+
+        function closeWarningModal() {
+            document.getElementById('warning-modal').classList.add('hidden');
+        }
+
+        document.getElementById('confirm-delete-btn').onclick = () => {
+            if (recipeToDelete) {
+                recipes = recipes.filter(r => r.id !== recipeToDelete.id);
+                saveToStorage();
+                renderTable();
+                closeDeleteModal();
+            }
+        };
+
+        // --- Search and Sort Interactions ---
+
+        searchInput.oninput = () => renderTable();
+
+        sortField.onchange = () => {
+            currentSort.field = sortField.value;
+            renderTable();
+        };
+
+        sortBtn.onclick = () => {
+            currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+            sortIcon.className = currentSort.direction === 'asc' ? 'fas fa-sort-amount-up' : 'fas fa-sort-amount-down';
+            renderTable();
+        };
+
+    </script>
+</body>
+</html>
